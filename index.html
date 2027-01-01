@@ -3,11 +3,13 @@
 <style>body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;text-align:center}
 input,button{font-size:20px;width:100%;box-sizing:border-box;padding:16px;margin:8px 0;border-radius:10px;border:1px solid #999}
 button{color:#fff;border:0;font-weight:700}#g{background:#12803f}#c{background:#b3282d}button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;font-size:18px;text-align:left}td{padding:10px 4px;border-bottom:1px solid #ddd}td+td{text-align:right;font-weight:700}tr.b{background:#fff3c4}h3{margin:28px 0 8px}
 #q{display:flex;justify-content:center;margin:24px}</style></head><body>
 <h2 id="baslik">Personel Giriş / Çıkış</h2>
 <div id="form"><input id="ad" placeholder="Adınız Soyadınız" maxlength="40">
 <button id="g">GİRİŞ</button><button id="c">ÇIKIŞ</button></div>
 <div id="q"></div><p id="m"></p>
+<div id="plan" hidden><h3>Geliş saatleriniz</h3><table id="pt"></table></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), p=new URLSearchParams(location.hash.slice(1));
@@ -24,6 +26,23 @@ else if(p.get("yazdir")){
   let cihaz=localStorage.getItem("cihaz");
   if(!cihaz){cihaz=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("cihaz",cihaz);}
   $("ad").value=localStorage.getItem("ad")||"";
+  const gunStr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  async function planGoster(){
+    try{
+      const r=await fetch(kok+"/plan/"+cihaz+".json",{cache:"no-store"});if(!r.ok)return;
+      const pl=await r.json();if(!pl){$("plan").hidden=true;return;}
+      $("pt").textContent="";
+      for(let i=0;i<7;i++){
+        const d=new Date();d.setDate(d.getDate()+i);const v=pl[gunStr(d)];
+        const tr=$("pt").insertRow();if(!i)tr.className="b";
+        tr.insertCell().textContent=(i===0?"Bugün, ":i===1?"Yarın, ":"")+d.toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long"});
+        tr.insertCell().textContent=v==="izinli"?"İzinli":v||"—";
+      }
+      $("plan").hidden=false;
+    }catch(e){}
+  }
+  planGoster();setInterval(planGoster,60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)planGoster();});
   const uzaklik=(a,b,c,d)=>{const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(h));};
   const kilit=v=>$("g").disabled=$("c").disabled=v;
   function bas(tip){

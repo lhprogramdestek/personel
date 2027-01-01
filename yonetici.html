@@ -1,0 +1,109 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Personel Yönetimi</title>
+<style>
+:root{--z:#fff;--y:#17222d;--s:#5b6875;--c:#d5dce3;--ok:#0f7038;--gec:#a34a00;--yok:#b3282d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--z:#121a22;--y:#eef2f6;--s:#a3afbb;--c:#2e3a46;--ok:#5fd08f;--gec:#ffab5e;--yok:#ff8085}}
+body{font-family:system-ui,sans-serif;background:var(--z);color:var(--y);max-width:440px;margin:0 auto;padding:16px}
+input,button{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:1px solid var(--c);background:var(--z);color:var(--y);box-sizing:border-box}
+#giris input,#giris button,#gun{width:100%;margin:6px 0}
+.k{border-bottom:1px solid var(--c);padding:14px 0}.k b{font-size:20px}
+.d{margin:4px 0 10px;font-weight:600;color:var(--s)}.ok{color:var(--ok)}.gec{color:var(--gec)}.yok{color:var(--yok)}
+.a{display:flex;gap:8px}.a input{flex:1;min-width:0}#q{display:flex;justify-content:center;margin:24px;background:#fff;padding:16px}
+#m{color:var(--yok)}
+</style></head><body>
+<h2>Personel</h2>
+<form id="giris" hidden><input id="e" type="email" placeholder="E-posta" autocomplete="username" required>
+<input id="s" type="password" placeholder="Program şifreniz" autocomplete="current-password" required><button>Giriş yap</button></form>
+<div id="ana" hidden><input id="gun" type="date"><div id="liste"></div><p><button id="cik" type="button">Çıkış yap</button></p></div>
+<div id="q" hidden></div><p id="m"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), p=new URLSearchParams(location.hash.slice(1));
+const DB="https://kullanicilar-sifreler-default-rtdb.europe-west1.firebasedatabase.app", KEY="AIzaSyBQ0BjnorVJbm6EqiYFhbDrlpmApx4dMP0";
+const yaz=s=>$("m").textContent=s;
+let t=p.get("t")||localStorage.getItem("yt")||"", token="", son=0;
+const gunStr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+
+async function tokenAl(){
+  if(Date.now()<son)return token;
+  const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+KEY,{method:"POST",
+    body:new URLSearchParams({grant_type:"refresh_token",refresh_token:localStorage.getItem("yr")})});
+  if(!r.ok){if(r.status===400)cikis();throw new Error("Oturum yenilenemedi.");}
+  const j=await r.json();token=j.id_token;son=Date.now()+(j.expires_in-120)*1000;return token;
+}
+async function db(yol,method="GET",veri,ek=""){
+  const r=await fetch(DB+"/otoservis_personel/"+t+"/"+yol+".json?auth="+await tokenAl()+ek,
+    {method,cache:"no-store",body:veri===undefined?undefined:JSON.stringify(veri)});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?"Bu hesabın yetkisi yok.":"Bağlantı hatası.");
+  return r.json();
+}
+function cikis(){localStorage.removeItem("yr");token="";son=0;$("ana").hidden=true;$("giris").hidden=false;}
+function uzaklik(a,b,c,d){const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(h));}
+
+let sira=0;
+async function goster(zorla){
+  if($("ana").hidden||(!zorla&&document.activeElement.type==="time"))return;
+  const no=++sira, gun=$("gun").value, bas=new Date(gun+"T00:00").getTime();if(!bas)return;
+  const ara="&orderBy=%22ts%22&startAt="+bas+"&endAt="+(bas+86399999);
+  try{
+    const [tel,plan,ayar,kayit,manuel]=await Promise.all([db("telefonlar"),db("plan"),db("ayar"),db("kayit","GET",undefined,ara),db("manuel")]);
+    if(no!==sira)return;
+    const kisiler={};for(const [c,ad] of Object.entries(tel||{}))(kisiler[ad]=kisiler[ad]||[]).push(c);
+    const gecerli=Object.values(kayit||{}).filter(k=>ayar&&ayar.lat!==undefined&&
+        uzaklik(ayar.lat,ayar.lon,k.lat,k.lon)-Math.min(k.dogruluk,50)<=(ayar.mesafe||100))
+      .concat(Object.values(manuel||{}).filter(k=>k.ts>=bas&&k.ts<bas+86400000));
+    const liste=$("liste");liste.textContent="";
+    if(!Object.keys(kisiler).length)liste.textContent="Onaylı personel yok. Bilgisayardaki programdan telefonları onaylayın.";
+    for(const ad of Object.keys(kisiler).sort((a,b)=>a.localeCompare(b,"tr"))){
+      const cihazlar=kisiler[ad];
+      const saat=cihazlar.map(c=>((plan||{})[c]||{})[gun]).find(Boolean)||"";
+      const ilk=gecerli.filter(k=>k.tip==="giris"&&cihazlar.includes(k.cihaz)).map(k=>k.ts).sort()[0];
+      let yazi,sinif="";
+      const beklenen=saat&&saat!=="izinli"?new Date(gun+"T"+saat).getTime():0, tol=((ayar&&ayar.tolerans)??5)*60000;
+      if(ilk){
+        const dk=beklenen?Math.floor((ilk-beklenen)/60000):0, gec=beklenen&&dk*60000>tol;
+        yazi="Geldi "+new Date(ilk).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})+(gec?" ("+dk+" dk geç)":"");
+        sinif=gec?"gec":"ok";
+      }else if(saat==="izinli")yazi="İzinli";
+      else if(gun>gunStr(new Date()))yazi=saat?"Bekleniyor":"Saat verilmedi";
+      else if(gun<gunStr(new Date())){yazi=saat?"Gelmedi":"Kayıt yok";sinif=saat?"yok":"";}
+      else{const gecti=beklenen&&Date.now()>beklenen+tol;yazi="Henüz gelmedi";sinif=gecti?"yok":"";}
+      const k=document.createElement("div");k.className="k";
+      k.innerHTML='<b></b><div class="d '+sinif+'"></div><div class="a"><input type="time"><button type="button">Kaydet</button><button type="button">İzinli</button></div>';
+      k.querySelector("b").textContent=ad;k.querySelector(".d").textContent=yazi;
+      const giris=k.querySelector("input"),[kaydet,izin]=k.querySelectorAll("button");
+      giris.value=saat==="izinli"?"":saat;
+      const yazPlan=async v=>{
+        kaydet.disabled=izin.disabled=true;
+        try{for(const c of cihazlar)await db("plan/"+c+"/"+gun,v?"PUT":"DELETE",v||undefined);yaz("");await goster(true);}
+        catch(e){yaz(e.message+" Değişiklik kaydedilemedi.");kaydet.disabled=izin.disabled=false;}
+      };
+      kaydet.onclick=()=>yazPlan(giris.value);izin.onclick=()=>yazPlan("izinli");
+      liste.append(k);
+    }
+    yaz("");
+  }catch(e){yaz(e.message||"Bağlantı hatası.");}
+}
+function ac(){$("giris").hidden=true;$("ana").hidden=false;goster(true);}
+
+if(!/^[0-9a-f]{32}$/.test(t))yaz("Önce bilgisayardaki programda “Telefonumdan Yönet” düğmesine basıp çıkan QR’ı okutun.");
+else if(p.get("qr")){
+  $("q").hidden=false;yaz("");
+  new QRCode($("q"),{text:location.href.replace("qr=1&",""),width:280,height:280});
+  $("q").insertAdjacentText("beforebegin","Bu kodu kendi telefonunuzun kamerasıyla okutun.");
+}else{
+  localStorage.setItem("yt",t);
+  $("gun").value=gunStr(new Date());$("gun").onchange=()=>goster(true);$("cik").onclick=cikis;
+  $("giris").onsubmit=async e=>{
+    e.preventDefault();yaz("");
+    try{
+      const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+KEY,{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("e").value.trim(),password:$("s").value,returnSecureToken:true})});
+      if(!r.ok){yaz("E-posta veya şifre hatalı.");return;}
+      const j=await r.json();localStorage.setItem("yr",j.refreshToken);token=j.idToken;son=Date.now()+(j.expiresIn-120)*1000;$("s").value="";ac();
+    }catch(x){yaz("İnternet bağlantısını kontrol edin.");}
+  };
+  localStorage.getItem("yr")?ac():($("giris").hidden=false);
+  setInterval(goster,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)goster();});
+}
+</script></body></html>
