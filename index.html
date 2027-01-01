@@ -1,0 +1,47 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personel Giriş Çıkış</title>
+<style>body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;text-align:center}
+input,button{font-size:20px;width:100%;box-sizing:border-box;padding:16px;margin:8px 0;border-radius:10px;border:1px solid #999}
+button{color:#fff;border:0;font-weight:700}#g{background:#12803f}#c{background:#b3282d}button:disabled{opacity:.5}
+#q{display:flex;justify-content:center;margin:24px}</style></head><body>
+<h2 id="baslik">Personel Giriş / Çıkış</h2>
+<div id="form"><input id="ad" placeholder="Adınız Soyadınız" maxlength="40">
+<button id="g">GİRİŞ</button><button id="c">ÇIKIŞ</button></div>
+<div id="q"></div><p id="m"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), p=new URLSearchParams(location.hash.slice(1));
+const u="https://kullanicilar-sifreler-default-rtdb.europe-west1.firebasedatabase.app", t=p.get("t")||"";
+const gecerli=/^[0-9a-f]{32}$/.test(t);
+const kok=u+"/otoservis_personel/"+t;
+const yaz=s=>$("m").textContent=s;
+if(!gecerli){$("form").hidden=true;yaz("Geçersiz QR. Dükkandaki QR kodu okutun.");}
+else if(p.get("yazdir")){
+  $("form").hidden=true;$("baslik").textContent="İşe Giriş / Çıkış için okutun";
+  new QRCode($("q"),{text:location.href.replace("yazdir=1&",""),width:300,height:300,correctLevel:QRCode.CorrectLevel.M});
+  setTimeout(()=>print(),800);
+}else{
+  let cihaz=localStorage.getItem("cihaz");
+  if(!cihaz){cihaz=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("cihaz",cihaz);}
+  $("ad").value=localStorage.getItem("ad")||"";
+  const uzaklik=(a,b,c,d)=>{const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(h));};
+  const kilit=v=>$("g").disabled=$("c").disabled=v;
+  function bas(tip){
+    const ad=$("ad").value.trim(); if(!ad){yaz("Önce adınızı yazın.");return;}
+    kilit(true);yaz("Konum alınıyor…");
+    navigator.geolocation.getCurrentPosition(async k=>{
+      try{
+        const {latitude:lat,longitude:lon,accuracy}=k.coords;
+        const a=await (await fetch(kok+"/ayar.json")).json();
+        if(a&&uzaklik(a.lat,a.lon,lat,lon)-Math.min(accuracy,50)>a.mesafe){yaz("Dükkanda görünmüyorsunuz. Kayıt alınmadı.");return;}
+        const r=await fetch(kok+"/kayit.json",{method:"POST",body:JSON.stringify({cihaz,ad,tip,lat,lon,dogruluk:accuracy,ts:{".sv":"timestamp"}})});
+        if(!r.ok)throw 0;
+        localStorage.setItem("ad",ad);
+        yaz((tip==="giris"?"GİRİŞ":"ÇIKIŞ")+" gönderildi. "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}));
+      }catch(e){yaz("Gönderilemedi. İnterneti kontrol edip tekrar deneyin.");}
+      finally{kilit(false);}
+    },()=>{kilit(false);yaz("Konum izni verin ve telefonun konumunu açın.");},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  }
+  $("g").onclick=()=>bas("giris");$("c").onclick=()=>bas("cikis");
+}
+</script></body></html>
