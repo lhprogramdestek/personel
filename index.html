@@ -13,8 +13,8 @@ table{width:100%;border-collapse:collapse;font-size:18px;text-align:left}td{padd
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), p=new URLSearchParams(location.hash.slice(1));
-const u="https://kullanicilar-sifreler-default-rtdb.europe-west1.firebasedatabase.app", t=p.get("t")||"";
-const gecerli=/^[0-9a-f]{32}$/.test(t);
+const u=p.get("u")||"", t=p.get("t")||"";
+const gecerli=/^[0-9a-f]{32}$/.test(t)&&/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(u);
 const kok=u+"/otoservis_personel/"+t;
 const yaz=s=>$("m").textContent=s;
 if(!gecerli){$("form").hidden=true;yaz("Geçersiz QR. Dükkandaki QR kodu okutun.");}

@@ -13,13 +13,13 @@ input,button{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:
 </style></head><body>
 <h2>Personel</h2>
 <form id="giris" hidden><input id="e" type="email" placeholder="E-posta" autocomplete="username" required>
-<input id="s" type="password" placeholder="Program şifreniz" autocomplete="current-password" required><button>Giriş yap</button></form>
+<input id="s" type="password" placeholder="Personel Takip şifreniz" autocomplete="current-password" required><button>Giriş yap</button></form>
 <div id="ana" hidden><input id="gun" type="date"><div id="liste"></div><p><button id="cik" type="button">Çıkış yap</button></p></div>
 <div id="q" hidden></div><p id="m"></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), p=new URLSearchParams(location.hash.slice(1));
-const DB="https://kullanicilar-sifreler-default-rtdb.europe-west1.firebasedatabase.app", KEY="AIzaSyBQ0BjnorVJbm6EqiYFhbDrlpmApx4dMP0";
+const DB=p.get("u")||localStorage.getItem("yu")||"", KEY=p.get("k")||localStorage.getItem("yk")||"";
 const yaz=s=>$("m").textContent=s;
 let t=p.get("t")||localStorage.getItem("yt")||"", token="", son=0;
 const gunStr=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -86,13 +86,14 @@ async function goster(zorla){
 }
 function ac(){$("giris").hidden=true;$("ana").hidden=false;goster(true);}
 
-if(!/^[0-9a-f]{32}$/.test(t))yaz("Önce bilgisayardaki programda “Telefonumdan Yönet” düğmesine basıp çıkan QR’ı okutun.");
+if(!/^[0-9a-f]{32}$/.test(t)||!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(DB)||!KEY)yaz("Önce bilgisayardaki programda “Telefonumdan Yönet” düğmesine basıp çıkan QR’ı okutun.");
 else if(p.get("qr")){
   $("q").hidden=false;yaz("");
   new QRCode($("q"),{text:location.href.replace("qr=1&",""),width:280,height:280});
   $("q").insertAdjacentText("beforebegin","Bu kodu kendi telefonunuzun kamerasıyla okutun.");
 }else{
-  localStorage.setItem("yt",t);
+  if(localStorage.getItem("yu")&&localStorage.getItem("yu")!==DB)localStorage.removeItem("yr");
+  localStorage.setItem("yt",t);localStorage.setItem("yu",DB);localStorage.setItem("yk",KEY);
   $("gun").value=gunStr(new Date());$("gun").onchange=()=>goster(true);$("cik").onclick=cikis;
   $("giris").onsubmit=async e=>{
     e.preventDefault();yaz("");
