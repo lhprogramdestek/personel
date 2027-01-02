@@ -89,7 +89,7 @@ function ac(){$("giris").hidden=true;$("ana").hidden=false;goster(true);}
 if(!/^[0-9a-f]{32}$/.test(t)||!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(DB)||!KEY)yaz("Önce bilgisayardaki programda “Telefonumdan Yönet” düğmesine basıp çıkan QR’ı okutun.");
 else if(p.get("qr")){
   $("q").hidden=false;yaz("");
-  new QRCode($("q"),{text:location.href.replace("qr=1&",""),width:280,height:280});
+  new QRCode($("q"),{text:location.href.replace("qr=1&",""),width:280,height:280,correctLevel:QRCode.CorrectLevel.M});
   $("q").insertAdjacentText("beforebegin","Bu kodu kendi telefonunuzun kamerasıyla okutun.");
 }else{
   if(localStorage.getItem("yu")&&localStorage.getItem("yu")!==DB)localStorage.removeItem("yr");
